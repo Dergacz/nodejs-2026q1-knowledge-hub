@@ -23,7 +23,7 @@ export class CategoryController {
   }
 
   @Get(':id')
-  findOne(@Param('id', new ParseUUIDPipe()) id: number) {
+  findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.categoryService.findOne(id);
   }
 
@@ -35,7 +35,7 @@ export class CategoryController {
 
   @Put(':id')
   update(
-    @Param('id', new ParseUUIDPipe()) id: number,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreateCategoryDto,
   ) {
     return this.categoryService.update(id, dto);
@@ -43,7 +43,7 @@ export class CategoryController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  delete(@Param('id', new ParseUUIDPipe()) id: number) {
+  delete(@Param('id', new ParseUUIDPipe()) id: string) {
     this.categoryService.delete(id);
   }
 }
