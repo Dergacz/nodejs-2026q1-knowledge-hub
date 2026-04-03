@@ -11,7 +11,7 @@ export class CategoryService {
     return this.categories;
   }
 
-  findOne(id: number): Category {
+  findOne(id: string): Category {
     const category = this.categories.find((category) => category.id === id);
     if (!category) {
       throw new NotFoundException(`Category with id ${id} not found`);
@@ -29,14 +29,14 @@ export class CategoryService {
     return category;
   }
 
-  update(id: number, dto: CreateCategoryDto): Category {
+  update(id: string, dto: CreateCategoryDto): Category {
     const category = this.findOne(id);
     category.name = dto.name;
     category.description = dto.description;
     return category;
   }
 
-  delete(id: number): void {
+  delete(id: string): void {
     const index = this.categories.findIndex((category) => category.id === id);
     if (index === -1) {
       throw new NotFoundException(`Category with id ${id} not found`);
