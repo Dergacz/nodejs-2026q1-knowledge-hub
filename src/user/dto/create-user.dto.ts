@@ -1,21 +1,16 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsStrongPassword,
-  IsEnum,
-} from 'class-validator';
-import { UserRole } from 'src/common/enums';
+import { IsString, IsNotEmpty, IsEnum, IsOptional } from 'class-validator';
+import { UserRole } from '../../common/enums';
 
 export class CreateUserDto {
   @IsString()
   @IsNotEmpty()
   login: string;
 
-  @IsStrongPassword()
   @IsString()
   @IsNotEmpty()
   password: string;
 
+  @IsOptional()
   @IsEnum(UserRole)
-  role: UserRole;
+  role?: UserRole;
 }

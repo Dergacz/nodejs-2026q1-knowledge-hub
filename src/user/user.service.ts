@@ -1,9 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  forwardRef,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
-import { UserRole } from 'src/common/enums';
+import { UserRole } from '../common/enums';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { ArticleService } from '../article/article.service';
+import { CommentService } from '../comment/comment.service';
 
 type UserResponse = Omit<User, 'password'>;
 
@@ -11,9 +19,16 @@ type UserResponse = Omit<User, 'password'>;
 export class UserService {
   private users: User[] = [];
 
+  constructor(
+    @Inject(forwardRef(() => ArticleService))
+    private readonly articleService: ArticleService,
+    @Inject(forwardRef(() => CommentService))
+    private readonly commentService: CommentService,
+  ) {}
+
   private toResponse(user: User): UserResponse {
-    const { password, ...response } = user;
-    return response;
+    const { id, login, role, createdAt, updatedAt } = user;
+    return { id, login, role, createdAt, updatedAt };
   }
 
   findAll(): UserResponse[] {
@@ -48,7 +63,7 @@ export class UserService {
       throw new NotFoundException(`User with id ${id} not found`);
     }
     if (user.password !== dto.oldPassword) {
-      throw new NotFoundException(`Old password is incorrect`);
+      throw new ForbiddenException(`Old password is incorrect`);
     }
     user.password = dto.newPassword;
     user.updatedAt = Date.now();
@@ -60,6 +75,12 @@ export class UserService {
     if (index === -1) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
+
+    const userId = this.users[index].id;
+
+    this.articleService.nullifyAuthor(userId);
+    this.commentService.deleteByAuthor(userId);
+
     this.users.splice(index, 1);
   }
 }
