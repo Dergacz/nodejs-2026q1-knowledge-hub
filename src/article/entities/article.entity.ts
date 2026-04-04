@@ -1,4 +1,4 @@
-export type ArticleStatus = 'draft' | 'published' | 'archived';
+import { ArticleStatus } from '../../common/enums';
 
 export interface Article {
   id: string;
