@@ -5,13 +5,16 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { ArticleService } from './article.service';
-import { ArticleStatus } from './entities/article.entity';
 import { CreateArticleDto } from './dto/create-article.dto';
+import { UpdateArticleDto } from './dto/update-article.dto';
+import { applyPaginationAndSorting } from '../common/pagination';
 
 @Controller('article')
 export class ArticleController {
@@ -19,15 +22,20 @@ export class ArticleController {
 
   @Get()
   findAll(
-    @Query('status') status?: ArticleStatus,
+    @Query('status') status?: string,
     @Query('categoryId') categoryId?: string,
     @Query('tag') tag?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: string,
   ) {
-    return this.articleService.findAll({ status, categoryId, tag });
+    const articles = this.articleService.findAll({ status, categoryId, tag });
+    return applyPaginationAndSorting(articles, { page, limit, sortBy, order });
   }
 
   @Get(':id')
-  findOne(@Query('id') id: string) {
+  findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.articleService.findOne(id);
   }
 
@@ -38,13 +46,16 @@ export class ArticleController {
   }
 
   @Put(':id')
-  update(@Query('id') id: string, @Body() dto: CreateArticleDto) {
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateArticleDto,
+  ) {
     return this.articleService.update(id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  delete(@Query('id') id: string) {
+  delete(@Param('id', new ParseUUIDPipe()) id: string) {
     this.articleService.delete(id);
   }
 }

@@ -5,7 +5,7 @@ import {
   IsOptional,
   IsEnum,
 } from 'class-validator';
-import { ArticleStatus } from 'src/common/enums';
+import { ArticleStatus } from '../../common/enums';
 
 export class CreateArticleDto {
   @IsString()
@@ -26,8 +26,8 @@ export class CreateArticleDto {
   @IsOptional()
   categoryId?: string | null;
 
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  @IsOptional()
   tags?: string[];
 }
