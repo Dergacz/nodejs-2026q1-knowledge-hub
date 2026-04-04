@@ -1,18 +1,30 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  forwardRef,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
-import { randomUUID } from 'crypto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
+import { ArticleService } from '../article/article.service';
 
 @Injectable()
 export class CategoryService {
   private categories: Category[] = [];
+
+  constructor(
+    @Inject(forwardRef(() => ArticleService))
+    private readonly articleService: ArticleService,
+  ) {}
 
   findAll(): Category[] {
     return this.categories;
   }
 
   findOne(id: string): Category {
-    const category = this.categories.find((category) => category.id === id);
+    const category = this.categories.find((c) => c.id === id);
     if (!category) {
       throw new NotFoundException(`Category with id ${id} not found`);
     }
@@ -29,7 +41,7 @@ export class CategoryService {
     return category;
   }
 
-  update(id: string, dto: CreateCategoryDto): Category {
+  update(id: string, dto: UpdateCategoryDto): Category {
     const category = this.findOne(id);
     category.name = dto.name;
     category.description = dto.description;
@@ -37,10 +49,12 @@ export class CategoryService {
   }
 
   delete(id: string): void {
-    const index = this.categories.findIndex((category) => category.id === id);
+    const index = this.categories.findIndex((c) => c.id === id);
     if (index === -1) {
       throw new NotFoundException(`Category with id ${id} not found`);
     }
+
+    this.articleService.nullifyCategory(this.categories[index].id);
     this.categories.splice(index, 1);
   }
 }

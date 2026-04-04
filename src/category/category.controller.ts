@@ -9,17 +9,31 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CategoryService } from './category.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
+import { applyPaginationAndSorting } from '../common/pagination';
 
 @Controller('category')
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   @Get()
-  findAll() {
-    return this.categoryService.findAll();
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('order') order?: string,
+  ) {
+    const categories = this.categoryService.findAll();
+    return applyPaginationAndSorting(categories, {
+      page,
+      limit,
+      sortBy,
+      order,
+    });
   }
 
   @Get(':id')
@@ -36,7 +50,7 @@ export class CategoryController {
   @Put(':id')
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: CreateCategoryDto,
+    @Body() dto: UpdateCategoryDto,
   ) {
     return this.categoryService.update(id, dto);
   }
