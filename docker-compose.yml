@@ -1,0 +1,70 @@
+name: knowledge-hub
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: knowledge-hub:local
+    container_name: knowledge-hub-app
+    restart: on-failure
+    env_file:
+      - .env
+    ports:
+      - '${PORT:-4000}:4000'
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - knowledge-hub-net
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://localhost:4000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  db:
+    image: postgres:16-alpine
+    container_name: knowledge-hub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - knowledge-hub-db-data:/var/lib/postgresql/data
+    networks:
+      - knowledge-hub-net
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  adminer:
+    image: adminer:latest
+    container_name: knowledge-hub-adminer
+    restart: unless-stopped
+    profiles: ['debug']
+    ports:
+      - '8080:8080'
+    depends_on:
+      - db
+    networks:
+      - knowledge-hub-net
+
+volumes:
+  knowledge-hub-db-data:
+    driver: local
+
+networks:
+  knowledge-hub-net:
+    driver: bridge
