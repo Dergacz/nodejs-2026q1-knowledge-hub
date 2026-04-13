@@ -12,7 +12,6 @@ import {
 } from '@nestjs/common';
 import { CommentService } from './comment.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { applyPaginationAndSorting } from '../common/pagination';
 
 @Controller('comment')
 export class CommentController {
@@ -26,8 +25,7 @@ export class CommentController {
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: string,
   ) {
-    const comments = this.commentService.findByArticle(articleId);
-    return applyPaginationAndSorting(comments, {
+    return this.commentService.findByArticle(articleId, {
       page,
       limit,
       sortBy,
@@ -49,6 +47,6 @@ export class CommentController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(@Param('id', new ParseUUIDPipe()) id: string) {
-    this.commentService.delete(id);
+    return this.commentService.delete(id);
   }
 }

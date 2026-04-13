@@ -1,86 +1,123 @@
 import {
   ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
-  forwardRef,
 } from '@nestjs/common';
-import { randomUUID } from 'crypto';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserRole } from '../common/enums';
 import { UpdatePasswordDto } from './dto/update-password.dto';
-import { ArticleService } from '../article/article.service';
-import { CommentService } from '../comment/comment.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PaginationQuery, PaginatedResult } from '../common/pagination';
 
 type UserResponse = Omit<User, 'password'>;
 
 @Injectable()
 export class UserService {
-  private users: User[] = [];
+  constructor(private readonly prisma: PrismaService) {}
 
-  constructor(
-    @Inject(forwardRef(() => ArticleService))
-    private readonly articleService: ArticleService,
-    @Inject(forwardRef(() => CommentService))
-    private readonly commentService: CommentService,
-  ) {}
-
-  private toResponse(user: User): UserResponse {
-    const { id, login, role, createdAt, updatedAt } = user;
-    return { id, login, role, createdAt, updatedAt };
+  private toResponse(user: {
+    id: string;
+    login: string;
+    role: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }): UserResponse {
+    return {
+      id: user.id,
+      login: user.login,
+      role: user.role as UserRole,
+      createdAt: user.createdAt.getTime(),
+      updatedAt: user.updatedAt.getTime(),
+    };
   }
 
-  findAll(): UserResponse[] {
-    return this.users.map((user) => this.toResponse(user));
+  async findAll(
+    query: PaginationQuery,
+  ): Promise<UserResponse[] | PaginatedResult<UserResponse>> {
+    const orderBy = query.sortBy
+      ? {
+          [query.sortBy]:
+            query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc',
+        }
+      : undefined;
+
+    if (query.page !== undefined || query.limit !== undefined) {
+      const page = Math.max(1, parseInt(query.page, 10) || 1);
+      const limit = Math.max(1, parseInt(query.limit, 10) || 10);
+      const skip = (page - 1) * limit;
+
+      const [data, total] = await Promise.all([
+        this.prisma.user.findMany({ orderBy, skip, take: limit }),
+        this.prisma.user.count(),
+      ]);
+
+      return {
+        data: data.map((u) => this.toResponse(u)),
+        total,
+        page,
+        limit,
+      };
+    }
+
+    const users = await this.prisma.user.findMany({ orderBy });
+    return users.map((u) => this.toResponse(u));
   }
 
-  findOne(id: string): UserResponse {
-    const user = this.users.find((user) => user.id === id);
+  async findOne(id: string): Promise<UserResponse> {
+    const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
     return this.toResponse(user);
   }
 
-  create(dto: CreateUserDto): UserResponse {
-    const now = Date.now();
-    const user: User = {
-      id: randomUUID(),
-      login: dto.login,
-      password: dto.password,
-      role: dto.role || UserRole.VIEWER,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.users.push(user);
+  async create(dto: CreateUserDto): Promise<UserResponse> {
+    const user = await this.prisma.user.create({
+      data: {
+        login: dto.login,
+        password: dto.password,
+        role: (dto.role || UserRole.VIEWER) as any,
+      },
+    });
     return this.toResponse(user);
   }
 
-  updatePassword(id: string, dto: UpdatePasswordDto): UserResponse {
-    const user = this.users.find((user) => user.id === id);
+  async updatePassword(
+    id: string,
+    dto: UpdatePasswordDto,
+  ): Promise<UserResponse> {
+    const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
     if (user.password !== dto.oldPassword) {
       throw new ForbiddenException(`Old password is incorrect`);
     }
-    user.password = dto.newPassword;
-    user.updatedAt = Date.now();
-    return this.toResponse(user);
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { password: dto.newPassword },
+    });
+    return this.toResponse(updated);
   }
 
-  delete(id: string): void {
-    const index = this.users.findIndex((user) => user.id === id);
-    if (index === -1) {
+  async delete(id: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
 
-    const userId = this.users[index].id;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.article.updateMany({
+        where: { authorId: id },
+        data: { authorId: null },
+      });
 
-    this.articleService.nullifyAuthor(userId);
-    this.commentService.deleteByAuthor(userId);
+      await tx.comment.deleteMany({
+        where: { authorId: id },
+      });
 
-    this.users.splice(index, 1);
+      await tx.user.delete({ where: { id } });
+    });
   }
 }

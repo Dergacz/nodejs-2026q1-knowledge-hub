@@ -1,0 +1,43 @@
+# Dependencies
+node_modules
+npm-debug.log*
+
+# Build output
+dist
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# VCS
+.git
+.gitignore
+.gitattributes
+
+# Editors
+.vscode
+.idea
+*.swp
+.DS_Store
+
+# Tests & coverage
+coverage
+.nyc_output
+
+# Docs
+*.md
+doc
+
+# Docker meta
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Logs
+logs
+*.log
+
+# Course-local artifacts
+PLAN.md
+SCORE.md
