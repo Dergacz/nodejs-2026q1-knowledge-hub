@@ -14,7 +14,6 @@ import {
 import { UserService } from './user.service';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
-import { applyPaginationAndSorting } from '../common/pagination';
 
 @Controller('user')
 export class UserController {
@@ -27,8 +26,7 @@ export class UserController {
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: string,
   ) {
-    const users = this.userService.findAll();
-    return applyPaginationAndSorting(users, { page, limit, sortBy, order });
+    return this.userService.findAll({ page, limit, sortBy, order });
   }
 
   @Get(':id')
@@ -53,6 +51,6 @@ export class UserController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(@Param('id', new ParseUUIDPipe()) id: string) {
-    this.userService.delete(id);
+    return this.userService.delete(id);
   }
 }

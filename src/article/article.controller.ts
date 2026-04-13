@@ -14,7 +14,6 @@ import {
 import { ArticleService } from './article.service';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { UpdateArticleDto } from './dto/update-article.dto';
-import { applyPaginationAndSorting } from '../common/pagination';
 
 @Controller('article')
 export class ArticleController {
@@ -30,8 +29,10 @@ export class ArticleController {
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: string,
   ) {
-    const articles = this.articleService.findAll({ status, categoryId, tag });
-    return applyPaginationAndSorting(articles, { page, limit, sortBy, order });
+    return this.articleService.findAll(
+      { status, categoryId, tag },
+      { page, limit, sortBy, order },
+    );
   }
 
   @Get(':id')
@@ -56,6 +57,6 @@ export class ArticleController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(@Param('id', new ParseUUIDPipe()) id: string) {
-    this.articleService.delete(id);
+    return this.articleService.delete(id);
   }
 }

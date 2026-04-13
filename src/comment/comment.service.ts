@@ -1,67 +1,83 @@
 import {
-  Inject,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
-  forwardRef,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import { Comment } from './entities/comment.entity';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { ArticleService } from '../article/article.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PaginationQuery, PaginatedResult } from '../common/pagination';
 
 @Injectable()
 export class CommentService {
-  private comments: Comment[] = [];
+  constructor(private readonly prisma: PrismaService) {}
 
-  constructor(
-    @Inject(forwardRef(() => ArticleService))
-    private readonly articleService: ArticleService,
-  ) {}
-
-  findByArticle(articleId: string): Comment[] {
-    return this.comments.filter((c) => c.articleId === articleId);
+  private toResponse(comment: { id: string; content: string; articleId: string; authorId: string | null; createdAt: Date }): Comment {
+    return {
+      id: comment.id,
+      content: comment.content,
+      articleId: comment.articleId,
+      authorId: comment.authorId,
+      createdAt: comment.createdAt.getTime(),
+    };
   }
 
-  findOne(id: string): Comment {
-    const comment = this.comments.find((c) => c.id === id);
+  async findByArticle(
+    articleId: string,
+    query: PaginationQuery,
+  ): Promise<Comment[] | PaginatedResult<Comment>> {
+    const where = { articleId };
+    const orderBy = query.sortBy
+      ? { [query.sortBy]: query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc' }
+      : undefined;
+
+    if (query.page !== undefined || query.limit !== undefined) {
+      const page = Math.max(1, parseInt(query.page, 10) || 1);
+      const limit = Math.max(1, parseInt(query.limit, 10) || 10);
+      const skip = (page - 1) * limit;
+
+      const [data, total] = await Promise.all([
+        this.prisma.comment.findMany({ where, orderBy, skip, take: limit }),
+        this.prisma.comment.count({ where }),
+      ]);
+
+      return { data: data.map((c) => this.toResponse(c)), total, page, limit };
+    }
+
+    const comments = await this.prisma.comment.findMany({ where, orderBy });
+    return comments.map((c) => this.toResponse(c));
+  }
+
+  async findOne(id: string): Promise<Comment> {
+    const comment = await this.prisma.comment.findUnique({ where: { id } });
     if (!comment) {
       throw new NotFoundException(`Comment with id ${id} not found`);
     }
-    return comment;
+    return this.toResponse(comment);
   }
 
-  create(dto: CreateCommentDto): Comment {
-    if (!this.articleService.exists(dto.articleId)) {
+  async create(dto: CreateCommentDto): Promise<Comment> {
+    const article = await this.prisma.article.findUnique({
+      where: { id: dto.articleId },
+    });
+    if (!article) {
       throw new UnprocessableEntityException(
         `Article with id ${dto.articleId} not found`,
       );
     }
 
-    const comment: Comment = {
-      id: randomUUID(),
-      content: dto.content,
-      articleId: dto.articleId,
-      authorId: dto.authorId ?? null,
-      createdAt: Date.now(),
-    };
-    this.comments.push(comment);
-    return comment;
+    const comment = await this.prisma.comment.create({
+      data: {
+        content: dto.content,
+        articleId: dto.articleId,
+        authorId: dto.authorId ?? null,
+      },
+    });
+    return this.toResponse(comment);
   }
 
-  delete(id: string): void {
-    const index = this.comments.findIndex((c) => c.id === id);
-    if (index === -1) {
-      throw new NotFoundException(`Comment with id ${id} not found`);
-    }
-    this.comments.splice(index, 1);
-  }
-
-  deleteByAuthor(authorId: string): void {
-    this.comments = this.comments.filter((c) => c.authorId !== authorId);
-  }
-
-  deleteByArticle(articleId: string): void {
-    this.comments = this.comments.filter((c) => c.articleId !== articleId);
+  async delete(id: string): Promise<void> {
+    await this.findOne(id);
+    await this.prisma.comment.delete({ where: { id } });
   }
 }

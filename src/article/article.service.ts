@@ -1,111 +1,158 @@
-import {
-  Inject,
-  Injectable,
-  NotFoundException,
-  forwardRef,
-} from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Article } from './entities/article.entity';
 import { ArticleStatus } from '../common/enums';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { UpdateArticleDto } from './dto/update-article.dto';
-import { CommentService } from '../comment/comment.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PaginationQuery, PaginatedResult } from '../common/pagination';
+import { Prisma } from '../../generated/prisma/client';
+
+const articleInclude = { tags: { select: { name: true } } } as const;
 
 @Injectable()
 export class ArticleService {
-  private articles: Article[] = [];
+  constructor(private readonly prisma: PrismaService) {}
 
-  constructor(
-    @Inject(forwardRef(() => CommentService))
-    private readonly commentService: CommentService,
-  ) {}
-
-  findAll(filters: {
-    status?: string;
-    categoryId?: string;
-    tag?: string;
-  }): Article[] {
-    let results = this.articles;
-
-    if (filters.status) {
-      results = results.filter((a) => a.status === filters.status);
-    }
-    if (filters.categoryId) {
-      results = results.filter((a) => a.categoryId === filters.categoryId);
-    }
-    if (filters.tag) {
-      results = results.filter((a) => a.tags.includes(filters.tag));
-    }
-
-    return results;
+  private toResponse(
+    article: {
+      id: string;
+      title: string;
+      content: string;
+      status: string;
+      authorId: string | null;
+      categoryId: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+      tags?: { name: string }[];
+    },
+  ): Article {
+    return {
+      id: article.id,
+      title: article.title,
+      content: article.content,
+      status: article.status as ArticleStatus,
+      authorId: article.authorId,
+      categoryId: article.categoryId,
+      tags: article.tags?.map((t) => t.name) ?? [],
+      createdAt: article.createdAt.getTime(),
+      updatedAt: article.updatedAt.getTime(),
+    };
   }
 
-  findOne(id: string): Article {
-    const article = this.articles.find((a) => a.id === id);
+  async findAll(
+    filters: { status?: string; categoryId?: string; tag?: string },
+    query: PaginationQuery,
+  ): Promise<Article[] | PaginatedResult<Article>> {
+    const where: Prisma.ArticleWhereInput = {};
+    if (filters.status) where.status = filters.status as any;
+    if (filters.categoryId) where.categoryId = filters.categoryId;
+    if (filters.tag) where.tags = { some: { name: filters.tag } };
+
+    const orderBy = query.sortBy
+      ? { [query.sortBy]: query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc' }
+      : undefined;
+
+    if (query.page !== undefined || query.limit !== undefined) {
+      const page = Math.max(1, parseInt(query.page, 10) || 1);
+      const limit = Math.max(1, parseInt(query.limit, 10) || 10);
+      const skip = (page - 1) * limit;
+
+      const [data, total] = await Promise.all([
+        this.prisma.article.findMany({
+          where,
+          orderBy,
+          skip,
+          take: limit,
+          include: articleInclude,
+        }),
+        this.prisma.article.count({ where }),
+      ]);
+
+      return {
+        data: data.map((a) => this.toResponse(a)),
+        total,
+        page,
+        limit,
+      };
+    }
+
+    const articles = await this.prisma.article.findMany({
+      where,
+      orderBy,
+      include: articleInclude,
+    });
+    return articles.map((a) => this.toResponse(a));
+  }
+
+  async findOne(id: string): Promise<Article> {
+    const article = await this.prisma.article.findUnique({
+      where: { id },
+      include: articleInclude,
+    });
     if (!article) {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
-    return article;
+    return this.toResponse(article);
   }
 
-  create(dto: CreateArticleDto): Article {
-    const now = Date.now();
-    const article: Article = {
-      id: randomUUID(),
-      title: dto.title,
-      content: dto.content,
-      status: dto.status || ArticleStatus.DRAFT,
-      authorId: dto.authorId ?? null,
-      categoryId: dto.categoryId ?? null,
-      tags: dto.tags || [],
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.articles.push(article);
-    return article;
+  async create(dto: CreateArticleDto): Promise<Article> {
+    const article = await this.prisma.article.create({
+      data: {
+        title: dto.title,
+        content: dto.content,
+        status: (dto.status || ArticleStatus.DRAFT) as any,
+        authorId: dto.authorId ?? null,
+        categoryId: dto.categoryId ?? null,
+        tags:
+          dto.tags && dto.tags.length > 0
+            ? {
+                connectOrCreate: dto.tags.map((name) => ({
+                  where: { name },
+                  create: { name },
+                })),
+              }
+            : undefined,
+      },
+      include: articleInclude,
+    });
+    return this.toResponse(article);
   }
 
-  update(id: string, dto: UpdateArticleDto): Article {
-    const article = this.findOne(id);
-
-    if (dto.title !== undefined) article.title = dto.title;
-    if (dto.content !== undefined) article.content = dto.content;
-    if (dto.status !== undefined) article.status = dto.status;
-    if (dto.authorId !== undefined) article.authorId = dto.authorId ?? null;
-    if (dto.categoryId !== undefined)
-      article.categoryId = dto.categoryId ?? null;
-    if (dto.tags !== undefined) article.tags = dto.tags;
-
-    article.updatedAt = Date.now();
-    return article;
-  }
-
-  delete(id: string): void {
-    const index = this.articles.findIndex((a) => a.id === id);
-    if (index === -1) {
+  async update(id: string, dto: UpdateArticleDto): Promise<Article> {
+    const existing = await this.prisma.article.findUnique({ where: { id } });
+    if (!existing) {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
-    this.commentService.deleteByArticle(id);
-    this.articles.splice(index, 1);
-  }
 
-  nullifyAuthor(userId: string): void {
-    this.articles.forEach((article) => {
-      if (article.authorId === userId) {
-        article.authorId = null;
-      }
+    const data: Prisma.ArticleUpdateInput = {};
+    if (dto.title !== undefined) data.title = dto.title;
+    if (dto.content !== undefined) data.content = dto.content;
+    if (dto.status !== undefined) data.status = dto.status as any;
+    if (dto.authorId !== undefined) data.author = dto.authorId ? { connect: { id: dto.authorId } } : { disconnect: true };
+    if (dto.categoryId !== undefined) data.category = dto.categoryId ? { connect: { id: dto.categoryId } } : { disconnect: true };
+    if (dto.tags !== undefined) {
+      data.tags = {
+        set: [],
+        connectOrCreate: dto.tags.map((name) => ({
+          where: { name },
+          create: { name },
+        })),
+      };
+    }
+
+    const article = await this.prisma.article.update({
+      where: { id },
+      data,
+      include: articleInclude,
     });
+    return this.toResponse(article);
   }
 
-  nullifyCategory(categoryId: string): void {
-    this.articles.forEach((article) => {
-      if (article.categoryId === categoryId) {
-        article.categoryId = null;
-      }
-    });
-  }
-
-  exists(id: string): boolean {
-    return this.articles.some((a) => a.id === id);
+  async delete(id: string): Promise<void> {
+    const article = await this.prisma.article.findUnique({ where: { id } });
+    if (!article) {
+      throw new NotFoundException(`Article with id ${id} not found`);
+    }
+    await this.prisma.article.delete({ where: { id } });
   }
 }
