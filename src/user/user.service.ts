@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserRole } from '../common/enums';
@@ -15,6 +17,10 @@ type UserResponse = Omit<User, 'password'>;
 @Injectable()
 export class UserService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private get saltRounds(): number {
+    return parseInt(process.env.CRYPT_SALT || '10', 10);
+  }
 
   private toResponse(user: {
     id: string;
@@ -72,15 +78,32 @@ export class UserService {
     return this.toResponse(user);
   }
 
+  async findByLoginWithPassword(login: string) {
+    return this.prisma.user.findUnique({ where: { login } });
+  }
+
   async create(dto: CreateUserDto): Promise<UserResponse> {
-    const user = await this.prisma.user.create({
-      data: {
-        login: dto.login,
-        password: dto.password,
-        role: (dto.role || UserRole.VIEWER) as any,
-      },
-    });
-    return this.toResponse(user);
+    const passwordHash = await bcrypt.hash(dto.password, this.saltRounds);
+
+    const usersCount = await this.prisma.user.count();
+    const effectiveRole =
+      usersCount === 0 ? UserRole.ADMIN : dto.role || UserRole.VIEWER;
+
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          login: dto.login,
+          password: passwordHash,
+          role: effectiveRole as any,
+        },
+      });
+      return this.toResponse(user);
+    } catch (e: any) {
+      if (e?.code === 'P2002') {
+        throw new BadRequestException('Login is already taken');
+      }
+      throw e;
+    }
   }
 
   async updatePassword(
@@ -91,12 +114,26 @@ export class UserService {
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
-    if (user.password !== dto.oldPassword) {
+    const match = await bcrypt.compare(dto.oldPassword, user.password);
+    if (!match) {
       throw new ForbiddenException(`Old password is incorrect`);
+    }
+    const newHash = await bcrypt.hash(dto.newPassword, this.saltRounds);
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { password: newHash },
+    });
+    return this.toResponse(updated);
+  }
+
+  async updateRole(id: string, role: UserRole): Promise<UserResponse> {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`User with id ${id} not found`);
     }
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { password: dto.newPassword },
+      data: { role: role as any },
     });
     return this.toResponse(updated);
   }
