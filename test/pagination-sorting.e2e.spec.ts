@@ -6,9 +6,32 @@ import {
   categoriesRoutes,
   commentsRoutes,
 } from './endpoints';
+import {
+  getTokenAndUserId,
+  removeTokenUser,
+  shouldAuthorizationBeTested,
+} from './utils';
 
 describe('Pagination & Sorting (e2e)', () => {
-  const commonHeaders = { Accept: 'application/json' };
+  const commonHeaders: Record<string, string> = { Accept: 'application/json' };
+  let mockUserId: string | undefined;
+
+  beforeAll(async () => {
+    if (shouldAuthorizationBeTested) {
+      const result = await getTokenAndUserId(request);
+      commonHeaders['Authorization'] = result.token;
+      mockUserId = result.mockUserId;
+    }
+  });
+
+  afterAll(async () => {
+    if (mockUserId) {
+      await removeTokenUser(request, mockUserId, commonHeaders);
+    }
+    if (commonHeaders['Authorization']) {
+      delete commonHeaders['Authorization'];
+    }
+  });
 
   describe('Articles - Pagination', () => {
     const createdIds: string[] = [];

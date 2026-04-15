@@ -20,6 +20,7 @@ async function bootstrap() {
     .setTitle('Knowledge Hub')
     .setDescription('API documentation for the Knowledge Hub project')
     .setVersion('1.0')
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('doc', app, document);
