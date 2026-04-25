@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+/* eslint-disable prettier/prettier */
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Article } from './entities/article.entity';
 import { ArticleStatus } from '../common/enums';
 import { CreateArticleDto } from './dto/create-article.dto';
@@ -12,6 +13,27 @@ const articleInclude = { tags: { select: { name: true } } } as const;
 @Injectable()
 export class ArticleService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private validateStatusTransition(
+    currentStatus: ArticleStatus,
+    nextStatus: ArticleStatus,
+  ): void {
+    if (currentStatus === nextStatus) {
+      return;
+    }
+
+    const allowedTransitions: Record<ArticleStatus, ArticleStatus[]> = {
+      [ArticleStatus.DRAFT]: [ArticleStatus.PUBLISHED],
+      [ArticleStatus.PUBLISHED]: [ArticleStatus.ARCHIVED],
+      [ArticleStatus.ARCHIVED]: [],
+    };
+
+    if (!allowedTransitions[currentStatus]?.includes(nextStatus)) {
+      throw new BadRequestException(
+        `Invalid status transition: ${currentStatus} -> ${nextStatus}`,
+      );
+    }
+  }
 
   private toResponse(
     article: {
@@ -122,6 +144,13 @@ export class ArticleService {
     const existing = await this.prisma.article.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Article with id ${id} not found`);
+    }
+
+    if (dto.status !== undefined) {
+      this.validateStatusTransition(
+        existing.status as ArticleStatus,
+        dto.status as ArticleStatus,
+      );
     }
 
     const data: Prisma.ArticleUpdateInput = {};
