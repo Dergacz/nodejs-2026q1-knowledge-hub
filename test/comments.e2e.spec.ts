@@ -8,7 +8,6 @@ import {
 } from './utils';
 import { commentsRoutes, articlesRoutes } from './endpoints';
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('Comments (e2e)', () => {
@@ -24,7 +23,6 @@ describe('Comments (e2e)', () => {
       mockUserId = result.mockUserId;
     }
 
-    // Create a test article for comments
     const createArticleResponse = await unauthorizedRequest
       .post(articlesRoutes.create)
       .set(commonHeaders)
@@ -42,7 +40,6 @@ describe('Comments (e2e)', () => {
   });
 
   afterAll(async () => {
-    // Cleanup test article
     if (testArticleId) {
       await unauthorizedRequest
         .delete(articlesRoutes.delete(testArticleId))
@@ -115,7 +112,6 @@ describe('Comments (e2e)', () => {
     });
 
     it('should return only comments for the specified article', async () => {
-      // Create another article
       const anotherArticleResponse = await unauthorizedRequest
         .post(articlesRoutes.create)
         .set(commonHeaders)
@@ -131,7 +127,6 @@ describe('Comments (e2e)', () => {
       expect(anotherArticleResponse.status).toBe(StatusCodes.CREATED);
       const { id: anotherArticleId } = anotherArticleResponse.body;
 
-      // Create comment on test article
       const comment1Response = await unauthorizedRequest
         .post(commentsRoutes.create)
         .set(commonHeaders)
@@ -144,7 +139,6 @@ describe('Comments (e2e)', () => {
       expect(comment1Response.status).toBe(StatusCodes.CREATED);
       const { id: comment1Id } = comment1Response.body;
 
-      // Create comment on another article
       const comment2Response = await unauthorizedRequest
         .post(commentsRoutes.create)
         .set(commonHeaders)
@@ -157,7 +151,6 @@ describe('Comments (e2e)', () => {
       expect(comment2Response.status).toBe(StatusCodes.CREATED);
       const { id: comment2Id } = comment2Response.body;
 
-      // Get comments for test article only
       const response = await unauthorizedRequest
         .get(commentsRoutes.getByArticle(testArticleId))
         .set(commonHeaders);
@@ -171,10 +164,15 @@ describe('Comments (e2e)', () => {
       expect(hasComment1).toBe(true);
       expect(hasComment2).toBe(false);
 
-      // Cleanup
-      await unauthorizedRequest.delete(commentsRoutes.delete(comment1Id)).set(commonHeaders);
-      await unauthorizedRequest.delete(commentsRoutes.delete(comment2Id)).set(commonHeaders);
-      await unauthorizedRequest.delete(articlesRoutes.delete(anotherArticleId)).set(commonHeaders);
+      await unauthorizedRequest
+        .delete(commentsRoutes.delete(comment1Id))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(commentsRoutes.delete(comment2Id))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(anotherArticleId))
+        .set(commonHeaders);
     });
   });
 

@@ -13,7 +13,6 @@ const createCategoryDto = {
   description: 'Test category for RBAC',
 };
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('RBAC - Categories (e2e)', () => {
@@ -29,17 +28,23 @@ describe('RBAC - Categories (e2e)', () => {
   beforeAll(async () => {
     if (!shouldAuthorizationBeTested) return;
 
-    // Create admin user
     const adminResult = await getTokenAndUserId(request);
     adminHeaders = { ...headers, Authorization: adminResult.token };
     adminUserId = adminResult.mockUserId;
 
-    // Create editor and viewer users
-    const editorResult = await getUserTokenByRole(request, 'editor', adminHeaders);
+    const editorResult = await getUserTokenByRole(
+      request,
+      'editor',
+      adminHeaders,
+    );
     editorHeaders = { ...headers, Authorization: editorResult.token };
     editorUserId = editorResult.userId;
 
-    const viewerResult = await getUserTokenByRole(request, 'viewer', adminHeaders);
+    const viewerResult = await getUserTokenByRole(
+      request,
+      'viewer',
+      adminHeaders,
+    );
     viewerHeaders = { ...headers, Authorization: viewerResult.token };
     viewerUserId = viewerResult.userId;
   });
@@ -150,7 +155,6 @@ describe('RBAC - Categories (e2e)', () => {
     it('should allow full CRUD on categories', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // POST
       const createResponse = await request
         .post(categoriesRoutes.create)
         .set(adminHeaders)
@@ -159,21 +163,18 @@ describe('RBAC - Categories (e2e)', () => {
       expect(createResponse.status).toBe(StatusCodes.CREATED);
       const { id: categoryId } = createResponse.body;
 
-      // GET all
       const getAllResponse = await request
         .get(categoriesRoutes.getAll)
         .set(adminHeaders);
 
       expect(getAllResponse.status).toBe(StatusCodes.OK);
 
-      // GET by id
       const getByIdResponse = await request
         .get(categoriesRoutes.getById(categoryId))
         .set(adminHeaders);
 
       expect(getByIdResponse.status).toBe(StatusCodes.OK);
 
-      // PUT
       const updateResponse = await request
         .put(categoriesRoutes.update(categoryId))
         .set(adminHeaders)
@@ -181,7 +182,6 @@ describe('RBAC - Categories (e2e)', () => {
 
       expect(updateResponse.status).toBe(StatusCodes.OK);
 
-      // DELETE
       const deleteResponse = await request
         .delete(categoriesRoutes.delete(categoryId))
         .set(adminHeaders);

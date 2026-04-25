@@ -54,7 +54,8 @@ export class UserController {
   @Put(':id')
   async update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() body: { role?: unknown; oldPassword?: unknown; newPassword?: unknown },
+    @Body()
+    body: { role?: unknown; oldPassword?: unknown; newPassword?: unknown },
     @CurrentUser() current: JwtPayload,
   ) {
     if (body?.role !== undefined) {

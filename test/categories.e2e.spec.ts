@@ -13,7 +13,6 @@ const createCategoryDto = {
   description: 'Test category description',
 };
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('Category (e2e)', () => {
@@ -30,7 +29,6 @@ describe('Category (e2e)', () => {
   });
 
   afterAll(async () => {
-    // delete mock user
     if (mockUserId) {
       await removeTokenUser(unauthorizedRequest, mockUserId, commonHeaders);
     }
@@ -168,8 +166,7 @@ describe('Category (e2e)', () => {
         .get(categoriesRoutes.getById(createdId))
         .set(commonHeaders);
 
-      const { id: updatedId, name, description } =
-        updatedCategoryResponse.body;
+      const { id: updatedId, name, description } = updatedCategoryResponse.body;
 
       expect(name).toBe(createCategoryDto.name);
       expect(description).toBe(updatedDescription);
@@ -312,7 +309,6 @@ describe('Category (e2e)', () => {
 
       expect(articleCategoryId).toBeNull();
 
-      // Cleanup
       const cleanupArticle = await unauthorizedRequest
         .delete(articlesRoutes.delete(articleId))
         .set(commonHeaders);

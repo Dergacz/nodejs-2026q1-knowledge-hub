@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -11,6 +6,11 @@ import { UserRole } from '../common/enums';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationQuery, PaginatedResult } from '../common/pagination';
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../common/errors/app.errors';
 
 type UserResponse = Omit<User, 'password'>;
 
@@ -73,7 +73,7 @@ export class UserService {
   async findOne(id: string): Promise<UserResponse> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
-      throw new NotFoundException(`User with id ${id} not found`);
+      throw new NotFoundError(`User with id ${id} not found`);
     }
     return this.toResponse(user);
   }
@@ -100,7 +100,7 @@ export class UserService {
       return this.toResponse(user);
     } catch (e: any) {
       if (e?.code === 'P2002') {
-        throw new BadRequestException('Login is already taken');
+        throw new ValidationError('Login is already taken');
       }
       throw e;
     }
@@ -112,11 +112,11 @@ export class UserService {
   ): Promise<UserResponse> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
-      throw new NotFoundException(`User with id ${id} not found`);
+      throw new NotFoundError(`User with id ${id} not found`);
     }
     const match = await bcrypt.compare(dto.oldPassword, user.password);
     if (!match) {
-      throw new ForbiddenException(`Old password is incorrect`);
+      throw new ForbiddenError(`Old password is incorrect`);
     }
     const newHash = await bcrypt.hash(dto.newPassword, this.saltRounds);
     const updated = await this.prisma.user.update({
@@ -129,7 +129,7 @@ export class UserService {
   async updateRole(id: string, role: UserRole): Promise<UserResponse> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
-      throw new NotFoundException(`User with id ${id} not found`);
+      throw new NotFoundError(`User with id ${id} not found`);
     }
     const updated = await this.prisma.user.update({
       where: { id },
@@ -141,7 +141,7 @@ export class UserService {
   async delete(id: string): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
-      throw new NotFoundException(`User with id ${id} not found`);
+      throw new NotFoundError(`User with id ${id} not found`);
     }
 
     await this.prisma.$transaction(async (tx) => {

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Article } from './entities/article.entity';
 import { ArticleStatus } from '../common/enums';
 import { CreateArticleDto } from './dto/create-article.dto';
@@ -6,6 +6,7 @@ import { UpdateArticleDto } from './dto/update-article.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationQuery, PaginatedResult } from '../common/pagination';
 import { Prisma } from '../../generated/prisma/client';
+import { NotFoundError, ValidationError } from '../common/errors/app.errors';
 
 const articleInclude = { tags: { select: { name: true } } } as const;
 
@@ -13,19 +14,38 @@ const articleInclude = { tags: { select: { name: true } } } as const;
 export class ArticleService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private toResponse(
-    article: {
-      id: string;
-      title: string;
-      content: string;
-      status: string;
-      authorId: string | null;
-      categoryId: string | null;
-      createdAt: Date;
-      updatedAt: Date;
-      tags?: { name: string }[];
-    },
-  ): Article {
+  private validateStatusTransition(
+    currentStatus: ArticleStatus,
+    nextStatus: ArticleStatus,
+  ): void {
+    if (currentStatus === nextStatus) {
+      return;
+    }
+
+    const allowedTransitions: Record<ArticleStatus, ArticleStatus[]> = {
+      [ArticleStatus.DRAFT]: [ArticleStatus.PUBLISHED],
+      [ArticleStatus.PUBLISHED]: [ArticleStatus.ARCHIVED],
+      [ArticleStatus.ARCHIVED]: [],
+    };
+
+    if (!allowedTransitions[currentStatus]?.includes(nextStatus)) {
+      throw new ValidationError(
+        `Invalid status transition: ${currentStatus} -> ${nextStatus}`,
+      );
+    }
+  }
+
+  private toResponse(article: {
+    id: string;
+    title: string;
+    content: string;
+    status: string;
+    authorId: string | null;
+    categoryId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    tags?: { name: string }[];
+  }): Article {
     return {
       id: article.id,
       title: article.title,
@@ -49,7 +69,10 @@ export class ArticleService {
     if (filters.tag) where.tags = { some: { name: filters.tag } };
 
     const orderBy = query.sortBy
-      ? { [query.sortBy]: query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc' }
+      ? {
+          [query.sortBy]:
+            query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc',
+        }
       : undefined;
 
     if (query.page !== undefined || query.limit !== undefined) {
@@ -90,7 +113,7 @@ export class ArticleService {
       include: articleInclude,
     });
     if (!article) {
-      throw new NotFoundException(`Article with id ${id} not found`);
+      throw new NotFoundError(`Article with id ${id} not found`);
     }
     return this.toResponse(article);
   }
@@ -121,15 +144,28 @@ export class ArticleService {
   async update(id: string, dto: UpdateArticleDto): Promise<Article> {
     const existing = await this.prisma.article.findUnique({ where: { id } });
     if (!existing) {
-      throw new NotFoundException(`Article with id ${id} not found`);
+      throw new NotFoundError(`Article with id ${id} not found`);
+    }
+
+    if (dto.status !== undefined) {
+      this.validateStatusTransition(
+        existing.status as ArticleStatus,
+        dto.status as ArticleStatus,
+      );
     }
 
     const data: Prisma.ArticleUpdateInput = {};
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.content !== undefined) data.content = dto.content;
     if (dto.status !== undefined) data.status = dto.status as any;
-    if (dto.authorId !== undefined) data.author = dto.authorId ? { connect: { id: dto.authorId } } : { disconnect: true };
-    if (dto.categoryId !== undefined) data.category = dto.categoryId ? { connect: { id: dto.categoryId } } : { disconnect: true };
+    if (dto.authorId !== undefined)
+      data.author = dto.authorId
+        ? { connect: { id: dto.authorId } }
+        : { disconnect: true };
+    if (dto.categoryId !== undefined)
+      data.category = dto.categoryId
+        ? { connect: { id: dto.categoryId } }
+        : { disconnect: true };
     if (dto.tags !== undefined) {
       data.tags = {
         set: [],
@@ -151,7 +187,7 @@ export class ArticleService {
   async delete(id: string): Promise<void> {
     const article = await this.prisma.article.findUnique({ where: { id } });
     if (!article) {
-      throw new NotFoundException(`Article with id ${id} not found`);
+      throw new NotFoundError(`Article with id ${id} not found`);
     }
     await this.prisma.article.delete({ where: { id } });
   }

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
@@ -6,6 +6,7 @@ import { UserService } from '../user/user.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
+import { ForbiddenError } from '../common/errors/app.errors';
 
 export interface JwtPayload {
   userId: string;
@@ -36,11 +37,11 @@ export class AuthService {
   async login(dto: LoginDto) {
     const user = await this.userService.findByLoginWithPassword(dto.login);
     if (!user) {
-      throw new ForbiddenException('Authentication failed');
+      throw new ForbiddenError('Authentication failed');
     }
     const match = await bcrypt.compare(dto.password, user.password);
     if (!match) {
-      throw new ForbiddenException('Authentication failed');
+      throw new ForbiddenError('Authentication failed');
     }
     return this.issueTokens({
       userId: user.id,
@@ -56,18 +57,18 @@ export class AuthService {
         secret: process.env.JWT_SECRET_REFRESH_KEY,
       });
     } catch {
-      throw new ForbiddenException('Invalid or expired refresh token');
+      throw new ForbiddenError('Invalid or expired refresh token');
     }
 
     if (!payload.jti) {
-      throw new ForbiddenException('Refresh token is missing jti');
+      throw new ForbiddenError('Refresh token is missing jti');
     }
 
     const stored = await this.prisma.refreshToken.findUnique({
       where: { jti: payload.jti },
     });
     if (!stored) {
-      throw new ForbiddenException('Refresh token is no longer valid');
+      throw new ForbiddenError('Refresh token is no longer valid');
     }
 
     await this.prisma.refreshToken.delete({ where: { jti: payload.jti } });
@@ -89,9 +90,7 @@ export class AuthService {
           where: { jti: payload.jti },
         });
       }
-    } catch {
-      // idempotent logout: silently ignore invalid/expired tokens
-    }
+    } catch {}
   }
 
   private async issueTokens(payload: JwtPayload) {

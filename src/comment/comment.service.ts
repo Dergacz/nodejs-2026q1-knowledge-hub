@@ -1,18 +1,21 @@
-import {
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { Comment } from './entities/comment.entity';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationQuery, PaginatedResult } from '../common/pagination';
+import { NotFoundError } from '../common/errors/app.errors';
 
 @Injectable()
 export class CommentService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private toResponse(comment: { id: string; content: string; articleId: string; authorId: string | null; createdAt: Date }): Comment {
+  private toResponse(comment: {
+    id: string;
+    content: string;
+    articleId: string;
+    authorId: string | null;
+    createdAt: Date;
+  }): Comment {
     return {
       id: comment.id,
       content: comment.content,
@@ -28,7 +31,10 @@ export class CommentService {
   ): Promise<Comment[] | PaginatedResult<Comment>> {
     const where = { articleId };
     const orderBy = query.sortBy
-      ? { [query.sortBy]: query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc' }
+      ? {
+          [query.sortBy]:
+            query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc',
+        }
       : undefined;
 
     if (query.page !== undefined || query.limit !== undefined) {
@@ -51,7 +57,7 @@ export class CommentService {
   async findOne(id: string): Promise<Comment> {
     const comment = await this.prisma.comment.findUnique({ where: { id } });
     if (!comment) {
-      throw new NotFoundException(`Comment with id ${id} not found`);
+      throw new NotFoundError(`Comment with id ${id} not found`);
     }
     return this.toResponse(comment);
   }
