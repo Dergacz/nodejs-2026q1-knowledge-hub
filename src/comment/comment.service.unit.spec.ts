@@ -1,11 +1,9 @@
-import {
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { UnprocessableEntityException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommentService } from './comment.service';
+import { NotFoundError } from '../common/errors/app.errors';
 
 describe('CommentService', () => {
   let service: CommentService;
@@ -74,11 +72,11 @@ describe('CommentService', () => {
     });
   });
 
-  it('throws NotFoundException on findOne for missing comment', async () => {
+  it('throws NotFoundError on findOne for missing comment', async () => {
     prisma.comment.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne('missing')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 

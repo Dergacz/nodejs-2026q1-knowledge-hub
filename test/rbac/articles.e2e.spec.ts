@@ -17,7 +17,6 @@ const createArticleDto = {
   tags: [],
 };
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('RBAC - Articles (e2e)', () => {
@@ -37,11 +36,19 @@ describe('RBAC - Articles (e2e)', () => {
     adminHeaders = { ...headers, Authorization: adminResult.token };
     adminUserId = adminResult.mockUserId;
 
-    const editorResult = await getUserTokenByRole(request, 'editor', adminHeaders);
+    const editorResult = await getUserTokenByRole(
+      request,
+      'editor',
+      adminHeaders,
+    );
     editorHeaders = { ...headers, Authorization: editorResult.token };
     editorUserId = editorResult.userId;
 
-    const viewerResult = await getUserTokenByRole(request, 'viewer', adminHeaders);
+    const viewerResult = await getUserTokenByRole(
+      request,
+      'viewer',
+      adminHeaders,
+    );
     viewerHeaders = { ...headers, Authorization: viewerResult.token };
     viewerUserId = viewerResult.userId;
   });
@@ -125,7 +132,6 @@ describe('RBAC - Articles (e2e)', () => {
 
       expect(response.status).toBe(StatusCodes.CREATED);
 
-      // Cleanup
       const { id } = response.body;
       await request.delete(articlesRoutes.delete(id)).set(adminHeaders);
     });
@@ -133,7 +139,6 @@ describe('RBAC - Articles (e2e)', () => {
     it('should allow PUT own article', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // Create article as editor
       const createResponse = await request
         .post(articlesRoutes.create)
         .set(editorHeaders)
@@ -149,14 +154,12 @@ describe('RBAC - Articles (e2e)', () => {
 
       expect(updateResponse.status).toBe(StatusCodes.OK);
 
-      // Cleanup
       await request.delete(articlesRoutes.delete(articleId)).set(adminHeaders);
     });
 
     it('should deny DELETE article', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // Create article as admin
       const createResponse = await request
         .post(articlesRoutes.create)
         .set(adminHeaders)
@@ -171,7 +174,6 @@ describe('RBAC - Articles (e2e)', () => {
 
       expect(deleteResponse.status).toBe(StatusCodes.FORBIDDEN);
 
-      // Cleanup
       await request.delete(articlesRoutes.delete(articleId)).set(adminHeaders);
     });
   });
@@ -180,7 +182,6 @@ describe('RBAC - Articles (e2e)', () => {
     it('should allow full CRUD on articles', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // POST
       const createResponse = await request
         .post(articlesRoutes.create)
         .set(adminHeaders)
@@ -189,21 +190,18 @@ describe('RBAC - Articles (e2e)', () => {
       expect(createResponse.status).toBe(StatusCodes.CREATED);
       const { id: articleId } = createResponse.body;
 
-      // GET all
       const getAllResponse = await request
         .get(articlesRoutes.getAll)
         .set(adminHeaders);
 
       expect(getAllResponse.status).toBe(StatusCodes.OK);
 
-      // GET by id
       const getByIdResponse = await request
         .get(articlesRoutes.getById(articleId))
         .set(adminHeaders);
 
       expect(getByIdResponse.status).toBe(StatusCodes.OK);
 
-      // PUT
       const updateResponse = await request
         .put(articlesRoutes.update(articleId))
         .set(adminHeaders)
@@ -211,7 +209,6 @@ describe('RBAC - Articles (e2e)', () => {
 
       expect(updateResponse.status).toBe(StatusCodes.OK);
 
-      // DELETE
       const deleteResponse = await request
         .delete(articlesRoutes.delete(articleId))
         .set(adminHeaders);

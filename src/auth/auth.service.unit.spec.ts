@@ -1,10 +1,10 @@
-import { ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { UserRole } from '../common/enums';
+import { ForbiddenError } from '../common/errors/app.errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserService } from '../user/user.service';
 import { AuthService } from './auth.service';
@@ -78,15 +78,15 @@ describe('AuthService', () => {
     expect(result).toEqual({ id: 'u-1' });
   });
 
-  it('throws ForbiddenException when login user does not exist', async () => {
+  it('throws ForbiddenError when login user does not exist', async () => {
     userService.findByLoginWithPassword.mockResolvedValue(null);
 
     await expect(
       service.login({ login: 'john', password: 'pwd' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it('throws ForbiddenException when password does not match', async () => {
+  it('throws ForbiddenError when password does not match', async () => {
     userService.findByLoginWithPassword.mockResolvedValue({
       id: 'u-1',
       login: 'john',
@@ -97,7 +97,7 @@ describe('AuthService', () => {
 
     await expect(
       service.login({ login: 'john', password: 'pwd' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('generates access and refresh tokens on successful login', async () => {
@@ -131,17 +131,17 @@ describe('AuthService', () => {
     });
   });
 
-  it('throws ForbiddenException for invalid refresh token', async () => {
+  it('throws ForbiddenError for invalid refresh token', async () => {
     jwtService.verify.mockImplementation(() => {
       throw new Error('expired');
     });
 
     await expect(service.refresh('invalid-refresh')).rejects.toBeInstanceOf(
-      ForbiddenException,
+      ForbiddenError,
     );
   });
 
-  it('throws ForbiddenException when refresh token has no jti', async () => {
+  it('throws ForbiddenError when refresh token has no jti', async () => {
     jwtService.verify.mockReturnValue({
       userId: 'u-1',
       login: 'john',
@@ -149,11 +149,11 @@ describe('AuthService', () => {
     });
 
     await expect(service.refresh('refresh')).rejects.toBeInstanceOf(
-      ForbiddenException,
+      ForbiddenError,
     );
   });
 
-  it('throws ForbiddenException when refresh token is missing in db', async () => {
+  it('throws ForbiddenError when refresh token is missing in db', async () => {
     jwtService.verify.mockReturnValue({
       userId: 'u-1',
       login: 'john',
@@ -163,7 +163,7 @@ describe('AuthService', () => {
     prisma.refreshToken.findUnique.mockResolvedValue(null);
 
     await expect(service.refresh('refresh')).rejects.toBeInstanceOf(
-      ForbiddenException,
+      ForbiddenError,
     );
   });
 

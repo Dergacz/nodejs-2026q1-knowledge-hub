@@ -13,7 +13,6 @@ const createUserDto = {
   password: 'TEST_PASSWORD',
 };
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('RBAC - Users (e2e)', () => {
@@ -33,11 +32,19 @@ describe('RBAC - Users (e2e)', () => {
     adminHeaders = { ...headers, Authorization: adminResult.token };
     adminUserId = adminResult.mockUserId;
 
-    const editorResult = await getUserTokenByRole(request, 'editor', adminHeaders);
+    const editorResult = await getUserTokenByRole(
+      request,
+      'editor',
+      adminHeaders,
+    );
     editorHeaders = { ...headers, Authorization: editorResult.token };
     editorUserId = editorResult.userId;
 
-    const viewerResult = await getUserTokenByRole(request, 'viewer', adminHeaders);
+    const viewerResult = await getUserTokenByRole(
+      request,
+      'viewer',
+      adminHeaders,
+    );
     viewerHeaders = { ...headers, Authorization: viewerResult.token };
     viewerUserId = viewerResult.userId;
   });
@@ -60,9 +67,7 @@ describe('RBAC - Users (e2e)', () => {
     it('should allow GET all users', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      const response = await request
-        .get(usersRoutes.getAll)
-        .set(viewerHeaders);
+      const response = await request.get(usersRoutes.getAll).set(viewerHeaders);
 
       expect(response.status).toBe(StatusCodes.OK);
     });
@@ -117,9 +122,7 @@ describe('RBAC - Users (e2e)', () => {
     it('should allow GET all users', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      const response = await request
-        .get(usersRoutes.getAll)
-        .set(editorHeaders);
+      const response = await request.get(usersRoutes.getAll).set(editorHeaders);
 
       expect(response.status).toBe(StatusCodes.OK);
     });
@@ -164,7 +167,6 @@ describe('RBAC - Users (e2e)', () => {
     it('should allow full CRUD on users', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // POST (create)
       const createResponse = await request
         .post(usersRoutes.create)
         .set(adminHeaders)
@@ -173,21 +175,18 @@ describe('RBAC - Users (e2e)', () => {
       expect(createResponse.status).toBe(StatusCodes.CREATED);
       const { id: userId } = createResponse.body;
 
-      // GET all
       const getAllResponse = await request
         .get(usersRoutes.getAll)
         .set(adminHeaders);
 
       expect(getAllResponse.status).toBe(StatusCodes.OK);
 
-      // GET by id
       const getByIdResponse = await request
         .get(usersRoutes.getById(userId))
         .set(adminHeaders);
 
       expect(getByIdResponse.status).toBe(StatusCodes.OK);
 
-      // PUT (update password)
       const updateResponse = await request
         .put(usersRoutes.update(userId))
         .set(adminHeaders)
@@ -198,7 +197,6 @@ describe('RBAC - Users (e2e)', () => {
 
       expect(updateResponse.status).toBe(StatusCodes.OK);
 
-      // DELETE
       const deleteResponse = await request
         .delete(usersRoutes.delete(userId))
         .set(adminHeaders);

@@ -2,7 +2,6 @@ import { request } from '../lib';
 import { commentsRoutes } from '../endpoints';
 import { StatusCodes } from 'http-status-codes';
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('Comment (e2e)', () => {

@@ -8,7 +8,6 @@ import {
 } from '../utils';
 import { commentsRoutes, articlesRoutes } from '../endpoints';
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('RBAC - Comments (e2e)', () => {
@@ -29,15 +28,22 @@ describe('RBAC - Comments (e2e)', () => {
     adminHeaders = { ...headers, Authorization: adminResult.token };
     adminUserId = adminResult.mockUserId;
 
-    const editorResult = await getUserTokenByRole(request, 'editor', adminHeaders);
+    const editorResult = await getUserTokenByRole(
+      request,
+      'editor',
+      adminHeaders,
+    );
     editorHeaders = { ...headers, Authorization: editorResult.token };
     editorUserId = editorResult.userId;
 
-    const viewerResult = await getUserTokenByRole(request, 'viewer', adminHeaders);
+    const viewerResult = await getUserTokenByRole(
+      request,
+      'viewer',
+      adminHeaders,
+    );
     viewerHeaders = { ...headers, Authorization: viewerResult.token };
     viewerUserId = viewerResult.userId;
 
-    // Create test article for comments
     const createArticleResponse = await request
       .post(articlesRoutes.create)
       .set(adminHeaders)
@@ -57,7 +63,9 @@ describe('RBAC - Comments (e2e)', () => {
     if (!shouldAuthorizationBeTested) return;
 
     if (testArticleId) {
-      await request.delete(articlesRoutes.delete(testArticleId)).set(adminHeaders);
+      await request
+        .delete(articlesRoutes.delete(testArticleId))
+        .set(adminHeaders);
     }
     if (viewerUserId) {
       await removeTokenUser(request, viewerUserId, adminHeaders);
@@ -132,7 +140,6 @@ describe('RBAC - Comments (e2e)', () => {
 
       expect(response.status).toBe(StatusCodes.CREATED);
 
-      // Cleanup
       const { id } = response.body;
       await request.delete(commentsRoutes.delete(id)).set(adminHeaders);
     });
@@ -140,7 +147,6 @@ describe('RBAC - Comments (e2e)', () => {
     it("should deny DELETE other's comment", async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // Create comment as admin
       const createResponse = await request
         .post(commentsRoutes.create)
         .set(adminHeaders)
@@ -159,7 +165,6 @@ describe('RBAC - Comments (e2e)', () => {
 
       expect(deleteResponse.status).toBe(StatusCodes.FORBIDDEN);
 
-      // Cleanup
       await request.delete(commentsRoutes.delete(commentId)).set(adminHeaders);
     });
   });
@@ -168,7 +173,6 @@ describe('RBAC - Comments (e2e)', () => {
     it('should allow full operations on comments', async () => {
       if (!shouldAuthorizationBeTested) return;
 
-      // POST
       const createResponse = await request
         .post(commentsRoutes.create)
         .set(adminHeaders)
@@ -181,14 +185,12 @@ describe('RBAC - Comments (e2e)', () => {
       expect(createResponse.status).toBe(StatusCodes.CREATED);
       const { id: commentId } = createResponse.body;
 
-      // GET by articleId
       const getResponse = await request
         .get(commentsRoutes.getByArticle(testArticleId))
         .set(adminHeaders);
 
       expect(getResponse.status).toBe(StatusCodes.OK);
 
-      // DELETE
       const deleteResponse = await request
         .delete(commentsRoutes.delete(commentId))
         .set(adminHeaders);

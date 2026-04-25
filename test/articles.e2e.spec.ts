@@ -6,11 +6,7 @@ import {
   shouldAuthorizationBeTested,
   removeTokenUser,
 } from './utils';
-import {
-  articlesRoutes,
-  categoriesRoutes,
-  commentsRoutes,
-} from './endpoints';
+import { articlesRoutes, categoriesRoutes, commentsRoutes } from './endpoints';
 
 const createArticleDto = {
   title: 'TEST_ARTICLE',
@@ -26,7 +22,6 @@ const createCategoryDto = {
   description: 'Test category description',
 };
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('Article (e2e)', () => {
@@ -116,7 +111,11 @@ describe('Article (e2e)', () => {
       const publishedArticle = await unauthorizedRequest
         .post(articlesRoutes.create)
         .set(commonHeaders)
-        .send({ ...createArticleDto, title: 'PUBLISHED_ARTICLE', status: 'published' });
+        .send({
+          ...createArticleDto,
+          title: 'PUBLISHED_ARTICLE',
+          status: 'published',
+        });
 
       expect(publishedArticle.status).toBe(StatusCodes.CREATED);
       const { id: publishedId } = publishedArticle.body;
@@ -134,9 +133,12 @@ describe('Article (e2e)', () => {
       expect(hasDraft).toBe(true);
       expect(hasPublished).toBe(false);
 
-      // Cleanup
-      await unauthorizedRequest.delete(articlesRoutes.delete(draftId)).set(commonHeaders);
-      await unauthorizedRequest.delete(articlesRoutes.delete(publishedId)).set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(draftId))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(publishedId))
+        .set(commonHeaders);
     });
 
     it('should correctly filter articles by categoryId', async () => {
@@ -172,15 +174,22 @@ describe('Article (e2e)', () => {
       expect(response.body).toBeInstanceOf(Array);
 
       const hasWithCat = response.body.some((a) => a.id === articleWithCatId);
-      const hasWithoutCat = response.body.some((a) => a.id === articleWithoutCatId);
+      const hasWithoutCat = response.body.some(
+        (a) => a.id === articleWithoutCatId,
+      );
 
       expect(hasWithCat).toBe(true);
       expect(hasWithoutCat).toBe(false);
 
-      // Cleanup
-      await unauthorizedRequest.delete(articlesRoutes.delete(articleWithCatId)).set(commonHeaders);
-      await unauthorizedRequest.delete(articlesRoutes.delete(articleWithoutCatId)).set(commonHeaders);
-      await unauthorizedRequest.delete(categoriesRoutes.delete(categoryId)).set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(articleWithCatId))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(articleWithoutCatId))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(categoriesRoutes.delete(categoryId))
+        .set(commonHeaders);
     });
 
     it('should correctly filter articles by tag', async () => {
@@ -213,9 +222,12 @@ describe('Article (e2e)', () => {
       expect(hasTagged).toBe(true);
       expect(hasUntagged).toBe(false);
 
-      // Cleanup
-      await unauthorizedRequest.delete(articlesRoutes.delete(tagArticleId)).set(commonHeaders);
-      await unauthorizedRequest.delete(articlesRoutes.delete(noTagArticleId)).set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(tagArticleId))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(noTagArticleId))
+        .set(commonHeaders);
     });
   });
 
@@ -226,8 +238,17 @@ describe('Article (e2e)', () => {
         .set(commonHeaders)
         .send(createArticleDto);
 
-      const { id, title, content, status, authorId, categoryId, tags, createdAt, updatedAt } =
-        response.body;
+      const {
+        id,
+        title,
+        content,
+        status,
+        authorId,
+        categoryId,
+        tags,
+        createdAt,
+        updatedAt,
+      } = response.body;
 
       expect(response.status).toBe(StatusCodes.CREATED);
 
@@ -291,7 +312,6 @@ describe('Article (e2e)', () => {
 
   describe('PUT', () => {
     it('should correctly update article', async () => {
-      // Create category for assignment
       const creationCategoryResponse = await unauthorizedRequest
         .post(categoriesRoutes.create)
         .set(commonHeaders)
@@ -300,7 +320,6 @@ describe('Article (e2e)', () => {
       expect(creationCategoryResponse.statusCode).toBe(StatusCodes.CREATED);
       const { id: updateCategoryId } = creationCategoryResponse.body;
 
-      // Create article
       const creationResponse = await unauthorizedRequest
         .post(articlesRoutes.create)
         .set(commonHeaders)
@@ -330,8 +349,14 @@ describe('Article (e2e)', () => {
         .get(articlesRoutes.getById(createdId))
         .set(commonHeaders);
 
-      const { id: updatedId, title, content, status, categoryId, tags } =
-        updatedArticleResponse.body;
+      const {
+        id: updatedId,
+        title,
+        content,
+        status,
+        categoryId,
+        tags,
+      } = updatedArticleResponse.body;
 
       expect(title).toBe(updatedTitle);
       expect(content).toBe(updatedContent);
@@ -341,9 +366,12 @@ describe('Article (e2e)', () => {
       expect(validate(updatedId)).toBe(true);
       expect(createdId).toBe(updatedId);
 
-      // Cleanup
-      await unauthorizedRequest.delete(articlesRoutes.delete(createdId)).set(commonHeaders);
-      await unauthorizedRequest.delete(categoriesRoutes.delete(updateCategoryId)).set(commonHeaders);
+      await unauthorizedRequest
+        .delete(articlesRoutes.delete(createdId))
+        .set(commonHeaders);
+      await unauthorizedRequest
+        .delete(categoriesRoutes.delete(updateCategoryId))
+        .set(commonHeaders);
     });
 
     it('should respond with BAD_REQUEST status code in case of invalid id', async () => {
@@ -464,7 +492,6 @@ describe('Article (e2e)', () => {
 
       expect(deleteResponse.statusCode).toBe(StatusCodes.NO_CONTENT);
 
-      // Verify comment is deleted
       const searchCommentResponse = await unauthorizedRequest
         .get(commentsRoutes.getById(commentId))
         .set(commonHeaders);

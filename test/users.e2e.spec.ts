@@ -6,18 +6,13 @@ import {
   shouldAuthorizationBeTested,
   removeTokenUser,
 } from './utils';
-import {
-  usersRoutes,
-  articlesRoutes,
-  commentsRoutes,
-} from './endpoints';
+import { usersRoutes, articlesRoutes, commentsRoutes } from './endpoints';
 
 const createUserDto = {
   login: 'TEST_LOGIN',
   password: 'TEST_PASSWORD',
 };
 
-// Probability of collisions for UUID is almost zero
 const randomUUID = '0a35dd62-e09f-444b-a628-f4e7c6954f57';
 
 describe('Users (e2e)', () => {
@@ -34,7 +29,6 @@ describe('Users (e2e)', () => {
   });
 
   afterAll(async () => {
-    // delete mock user
     if (mockUserId) {
       await removeTokenUser(unauthorizedRequest, mockUserId, commonHeaders);
     }
@@ -290,7 +284,6 @@ describe('Users (e2e)', () => {
       const { id: userId } = createResponse.body;
       expect(createResponse.status).toBe(StatusCodes.CREATED);
 
-      // Create article authored by this user
       const createArticleDto = {
         title: 'TEST_ARTICLE',
         content: 'Test content',
@@ -308,7 +301,6 @@ describe('Users (e2e)', () => {
       const { id: articleId } = createArticleResponse.body;
       expect(createArticleResponse.status).toBe(StatusCodes.CREATED);
 
-      // Create comment by this user
       const createCommentDto = {
         content: 'Test comment',
         articleId,
@@ -323,14 +315,12 @@ describe('Users (e2e)', () => {
       const { id: commentId } = createCommentResponse.body;
       expect(createCommentResponse.status).toBe(StatusCodes.CREATED);
 
-      // Delete user
       const deleteResponse = await unauthorizedRequest
         .delete(usersRoutes.delete(userId))
         .set(commonHeaders);
 
       expect(deleteResponse.statusCode).toBe(StatusCodes.NO_CONTENT);
 
-      // Verify article.authorId is null
       const searchArticleResponse = await unauthorizedRequest
         .get(articlesRoutes.getById(articleId))
         .set(commonHeaders);
@@ -338,14 +328,12 @@ describe('Users (e2e)', () => {
       expect(searchArticleResponse.statusCode).toBe(StatusCodes.OK);
       expect(searchArticleResponse.body.authorId).toBeNull();
 
-      // Verify comment is deleted
       const searchCommentResponse = await unauthorizedRequest
         .get(commentsRoutes.getById(commentId))
         .set(commonHeaders);
 
       expect(searchCommentResponse.statusCode).toBe(StatusCodes.NOT_FOUND);
 
-      // Cleanup article
       const cleanupArticle = await unauthorizedRequest
         .delete(articlesRoutes.delete(articleId))
         .set(commonHeaders);

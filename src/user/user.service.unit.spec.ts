@@ -1,12 +1,12 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { UserRole } from '../common/enums';
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../common/errors/app.errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserService } from './user.service';
 
@@ -89,7 +89,7 @@ describe('UserService', () => {
     expect((result as Record<string, unknown>).password).toBeUndefined();
   });
 
-  it('throws BadRequestException on duplicate login', async () => {
+  it('throws ValidationError on duplicate login', async () => {
     vi.mocked(bcrypt.hash).mockResolvedValue('hashed-password' as never);
     prisma.user.count.mockResolvedValue(1);
     prisma.user.create.mockRejectedValue({ code: 'P2002' });
@@ -99,14 +99,14 @@ describe('UserService', () => {
         login: 'taken',
         password: 'plain',
       }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it('throws NotFoundException when user not found', async () => {
+  it('throws NotFoundError when user not found', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne('missing-id')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
@@ -141,7 +141,7 @@ describe('UserService', () => {
     expect(result.login).toBe('john');
   });
 
-  it('throws ForbiddenException when old password does not match', async () => {
+  it('throws ForbiddenError when old password does not match', async () => {
     prisma.user.findUnique.mockResolvedValue({
       id: 'u-1',
       login: 'john',
@@ -157,14 +157,14 @@ describe('UserService', () => {
         oldPassword: 'wrong',
         newPassword: 'new',
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it('throws NotFoundException on delete for unknown user', async () => {
+  it('throws NotFoundError on delete for unknown user', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 
     await expect(service.delete('missing-id')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
@@ -295,12 +295,12 @@ describe('UserService', () => {
     expect(result.role).toBe(UserRole.EDITOR);
   });
 
-  it('throws NotFoundException on updateRole for missing user', async () => {
+  it('throws NotFoundError on updateRole for missing user', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 
     await expect(
       service.updateRole('missing', UserRole.ADMIN),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('uses viewer role for non-first user when dto role is absent', async () => {
@@ -335,7 +335,7 @@ describe('UserService', () => {
     ).rejects.toThrow('db unavailable');
   });
 
-  it('throws NotFoundException when updating password for unknown user', async () => {
+  it('throws NotFoundError when updating password for unknown user', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 
     await expect(
@@ -343,6 +343,6 @@ describe('UserService', () => {
         oldPassword: 'old',
         newPassword: 'new',
       }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

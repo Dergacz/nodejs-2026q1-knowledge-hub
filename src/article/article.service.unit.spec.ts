@@ -1,9 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { ArticleStatus } from '../common/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { ArticleService } from './article.service';
+import { NotFoundError, ValidationError } from '../common/errors/app.errors';
 
 describe('ArticleService', () => {
   let service: ArticleService;
@@ -145,7 +145,7 @@ describe('ArticleService', () => {
 
     await expect(
       service.update('a-1', { status: ArticleStatus.ARCHIVED }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('updates tags using set + connectOrCreate', async () => {
@@ -182,19 +182,19 @@ describe('ArticleService', () => {
     });
   });
 
-  it('throws NotFoundException for missing article on findOne', async () => {
+  it('throws NotFoundError for missing article on findOne', async () => {
     prisma.article.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne('missing')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
-  it('throws NotFoundException when deleting unknown article', async () => {
+  it('throws NotFoundError when deleting unknown article', async () => {
     prisma.article.findUnique.mockResolvedValue(null);
 
     await expect(service.delete('missing')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 
@@ -250,12 +250,12 @@ describe('ArticleService', () => {
     expect(result.tags).toEqual(['nestjs']);
   });
 
-  it('throws NotFoundException on update when article is missing', async () => {
+  it('throws NotFoundError on update when article is missing', async () => {
     prisma.article.findUnique.mockResolvedValue(null);
 
     await expect(
       service.update('missing', { title: 'new' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('updates author/category relation connect and disconnect', async () => {

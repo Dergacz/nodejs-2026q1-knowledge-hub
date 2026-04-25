@@ -1,8 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service';
 import { CategoryService } from './category.service';
+import { NotFoundError } from '../common/errors/app.errors';
 
 describe('CategoryService', () => {
   let service: CategoryService;
@@ -63,11 +63,11 @@ describe('CategoryService', () => {
     });
   });
 
-  it('throws NotFoundException for missing category', async () => {
+  it('throws NotFoundError for missing category', async () => {
     prisma.category.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne('missing')).rejects.toBeInstanceOf(
-      NotFoundException,
+      NotFoundError,
     );
   });
 

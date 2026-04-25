@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Category } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaginationQuery, PaginatedResult } from '../common/pagination';
+import { NotFoundError } from '../common/errors/app.errors';
 
 @Injectable()
 export class CategoryService {
@@ -13,7 +14,10 @@ export class CategoryService {
     query: PaginationQuery,
   ): Promise<Category[] | PaginatedResult<Category>> {
     const orderBy = query.sortBy
-      ? { [query.sortBy]: query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc' }
+      ? {
+          [query.sortBy]:
+            query.order?.toLowerCase() === 'desc' ? 'desc' : 'asc',
+        }
       : undefined;
 
     if (query.page !== undefined || query.limit !== undefined) {
@@ -35,7 +39,7 @@ export class CategoryService {
   async findOne(id: string): Promise<Category> {
     const category = await this.prisma.category.findUnique({ where: { id } });
     if (!category) {
-      throw new NotFoundException(`Category with id ${id} not found`);
+      throw new NotFoundError(`Category with id ${id} not found`);
     }
     return category;
   }

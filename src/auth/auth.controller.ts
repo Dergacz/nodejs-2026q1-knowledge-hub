@@ -4,7 +4,6 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
@@ -12,6 +11,7 @@ import { AuthService } from './auth.service';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
 import { Public } from './decorators/public.decorator';
+import { UnauthorizedError } from '../common/errors/app.errors';
 
 @Controller('auth')
 export class AuthController {
@@ -41,7 +41,7 @@ export class AuthController {
   refresh(@Body() body: { refreshToken?: unknown } | undefined) {
     const refreshToken = body?.refreshToken;
     if (!refreshToken || typeof refreshToken !== 'string') {
-      throw new UnauthorizedException('refreshToken is required');
+      throw new UnauthorizedError('refreshToken is required');
     }
     return this.authService.refresh(refreshToken);
   }
@@ -52,7 +52,7 @@ export class AuthController {
   async logout(@Body() body: { refreshToken?: unknown } | undefined) {
     const refreshToken = body?.refreshToken;
     if (!refreshToken || typeof refreshToken !== 'string') {
-      throw new UnauthorizedException('refreshToken is required');
+      throw new UnauthorizedError('refreshToken is required');
     }
     await this.authService.logout(refreshToken);
   }
