@@ -9,6 +9,7 @@ import { HealthModule } from './common/health.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
     ArticleModule,
     CategoryModule,
     CommentModule,
+    AiModule,
     HealthModule,
   ],
   providers: [
