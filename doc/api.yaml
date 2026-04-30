@@ -110,6 +110,80 @@ components:
         - id
         - content
         - articleId
+    SummarizeArticleRequest:
+      type: object
+      properties:
+        maxLength:
+          type: string
+          enum: [short, medium, detailed]
+          default: medium
+    SummarizeArticleResponse:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        originalLength:
+          type: number
+        summaryLength:
+          type: number
+      required:
+        - articleId
+        - summary
+        - originalLength
+        - summaryLength
+    TranslateArticleRequest:
+      type: object
+      properties:
+        targetLanguage:
+          type: string
+        sourceLanguage:
+          type: string
+      required:
+        - targetLanguage
+    TranslateArticleResponse:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        translatedText:
+          type: string
+        detectedLanguage:
+          type: string
+      required:
+        - articleId
+        - translatedText
+        - detectedLanguage
+    AnalyzeArticleRequest:
+      type: object
+      properties:
+        task:
+          type: string
+          enum: [review, bugs, optimize, explain]
+          default: review
+    AnalyzeArticleResponse:
+      type: object
+      properties:
+        articleId:
+          type: string
+          format: uuid
+        analysis:
+          type: string
+        suggestions:
+          type: array
+          items:
+            type: string
+        severity:
+          type: string
+          enum: [info, warning, error]
+      required:
+        - articleId
+        - analysis
+        - suggestions
+        - severity
   responses:
     UnauthorizedError:
       description: Access token is missing or invalid
@@ -752,3 +826,111 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         404:
           description: Comment was not found
+  /ai/articles/{articleId}/summarize:
+    parameters:
+      - name: articleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - AI
+      summary: Summarize article
+      description: Generate AI summary for an existing article
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SummarizeArticleRequest'
+      responses:
+        200:
+          description: Summary generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummarizeArticleResponse'
+        400:
+          description: Bad request
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        404:
+          description: Article was not found
+        429:
+          description: AI rate limit exceeded
+        503:
+          description: AI service unavailable
+  /ai/articles/{articleId}/translate:
+    parameters:
+      - name: articleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - AI
+      summary: Translate article
+      description: Translate article content to a target language
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateArticleRequest'
+      responses:
+        200:
+          description: Translation generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateArticleResponse'
+        400:
+          description: targetLanguage is required or request data is invalid
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        404:
+          description: Article was not found
+        429:
+          description: AI rate limit exceeded
+        503:
+          description: AI service unavailable
+  /ai/articles/{articleId}/analyze:
+    parameters:
+      - name: articleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - AI
+      summary: Analyze article
+      description: Analyze article text and return review insights
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyzeArticleRequest'
+      responses:
+        200:
+          description: Analysis generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyzeArticleResponse'
+        400:
+          description: Bad request
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        404:
+          description: Article was not found
+        429:
+          description: AI rate limit exceeded
+        503:
+          description: AI service unavailable

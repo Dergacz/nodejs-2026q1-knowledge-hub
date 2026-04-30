@@ -34,3 +34,11 @@ export const authRoutes = {
   login: '/auth/login',
   refresh: '/auth/refresh',
 };
+
+export const aiRoutes = {
+  summarizeArticle: (articleId) => `/ai/articles/${articleId}/summarize`,
+  translateArticle: (articleId) => `/ai/articles/${articleId}/translate`,
+  analyzeArticle: (articleId) => `/ai/articles/${articleId}/analyze`,
+  generate: '/ai/generate',
+  usage: '/ai/usage',
+};
